@@ -38,9 +38,23 @@ try{api=await connect(role,demo);if(role==='student')await student();else if(rol
 
 async function student(){
  let code='',uid='',pub=null,record=null,answers={},unwatch=[],timer,current=-1,choice=-1,question=null,loading=false,pending=false,resultShown=false,loadEpoch=0,resultsLoading=false;
+ // Fixed QR / generic URL always begins a new entry. Only a URL with an
+ // explicit class code can resume that class automatically after refresh.
  const initial=queryCode();if(/^\d{6}$/.test(initial))$('code').value=initial;
  const storage='core-quiz-student-resume-'+(demo?'demo':'live');
- const saved=JSON.parse(localStorage.getItem(storage)||'null');if(saved?.name)$('name').value=saved.name;if(!initial&&saved?.code)$('code').value=saved.code;
+ let saved=null;try{saved=JSON.parse(localStorage.getItem(storage)||'null');}catch{}
+ if(saved?.name)$('name').value=saved.name;
+ for(const id of ['done','result']){
+  const btn=elem('button','새 수업 참여','btn wide');btn.type='button';
+  btn.addEventListener('click',()=>{
+   // Keep only the student's name, not the previous room code. No Firebase
+   // records are deleted and the anonymous UID remains available.
+   const name=record?.name||$('name').value.trim()||saved?.name||'';
+   localStorage.setItem(storage,JSON.stringify({name}));
+   location.replace(url('index.html'));
+  });
+  if(id==='result')$('myScore').insertAdjacentElement('afterend',btn);else $(id).append(btn);
+ }
  $('joinForm').addEventListener('submit',busy($('joinBtn'),()=>join($('code').value.trim(),$('name').value.trim())));
  async function join(c,name){
   if(!/^\d{6}$/.test(c)||!name)throw Error('수업코드 6자리와 이름/교육번호를 입력하세요.');
@@ -89,8 +103,9 @@ async function student(){
  async function loadResults(){resultsLoading=true;try{const b=base(code);const [r,my]=await Promise.all([api.get(b+'/results'),api.get(b+'/personalResults/'+uid)]);if(!r)return;
   clear('myScore');const score=$('myScore');score.append(elem('strong',(my?.correct||0)+' / '+pub.questionCount),elem('div',my?'나의 순위 '+my.rank+'위 · '+timeText(my.elapsedMs):'제출한 응답이 없습니다.'));winnerView('winner',r.winner,pub.questionCount);reviewList('review',r.review,answers);resultShown=true;
  }catch(e){error(e);}finally{resultsLoading=false;}}
- // A returning student uses the same Firebase UID and answer records.
- if(saved?.code&&saved?.name&&(!initial||initial===saved.code)&&api.user()?.isAnonymous){try{await join(saved.code,saved.name);}catch(e){error(e);}}
+ // Resume on reload of the same explicit room link, but never automatically
+ // jump back into an old room when the fixed, code-free QR is scanned.
+ if(initial&&saved?.code===initial&&saved?.name&&api.user()?.isAnonymous){try{await join(initial,saved.name);}catch(e){error(e);}}
 }
 async function teacher(){
  let quiz=null,code='',room=null,unwatch=null,timer=null,revealBusy=false;
