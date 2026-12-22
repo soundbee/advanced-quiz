@@ -102,6 +102,9 @@ async function student(){
  });
  async function loadResults(){resultsLoading=true;try{const b=base(code);const [r,my]=await Promise.all([api.get(b+'/results'),api.get(b+'/personalResults/'+uid)]);if(!r)return;
   clear('myScore');const score=$('myScore');score.append(elem('strong',(my?.correct||0)+' / '+pub.questionCount),elem('div',my?'나의 순위 '+my.rank+'위 · '+timeText(my.elapsedMs):'제출한 응답이 없습니다.'));winnerView('winner',r.winner,pub.questionCount);reviewList('review',r.review,answers);resultShown=true;
+  // Keep the result currently visible, but change the address bar back to
+  // the code-free entry URL so a subsequent reload starts a new class.
+  history.replaceState(null,'',url('index.html'));
  }catch(e){error(e);}finally{resultsLoading=false;}}
  // Resume on reload of the same explicit room link, but never automatically
  // jump back into an old room when the fixed, code-free QR is scanned.
